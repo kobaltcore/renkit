@@ -198,7 +198,7 @@ Various `renconstruct`-specific options.
 
 Options to pass to `renutil`.
 
-- `version`: The version of Ren'Py to use while building the distributions.
+- `version`: Optional Ren'Py version override. By default, `renconstruct build` reads a single version from `.renpy-version` in the input project directory. If you have no overrides or other SDK settings, you can omit the entire `[renutil]` section.
 - `registry`: The path where `renutil` data is stored. Mostly useful for controlling cache in CI environments.
 - `update_pickle`: If set, forces the pickle protocol version Ren'Py uses internally to `5` (from the default of `2`). This causes the game to load and save faster, at the loss of compatibility with save games and RPYC files created on Ren'Py 7.x. Do not enable this if you need backwars-compatibility.
 

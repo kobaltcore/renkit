@@ -187,6 +187,16 @@ async fn build(
         return Err(anyhow!("Input directory does not exist"));
     }
 
+    let version = match config.renutil.version {
+        Some(version) => version,
+        None => Version::from_project(input_dir)?.ok_or_else(|| {
+            anyhow!(
+                "Could not determine the Ren'Py version. Set it in {} or in [renutil].version.",
+                input_dir.join(".renpy-version").display()
+            )
+        })?,
+    };
+
     if config.builds.is_empty() {
         return Err(anyhow!("No build options enabled"));
     }
@@ -195,7 +205,7 @@ async fn build(
         .builds
         .get(&BuildOption::Known(KnownBuildOption::Web))
         .unwrap_or(&false)
-        && config.renutil.version < Version::from_str("8.2.0").unwrap()
+        && version < Version::from_str("8.2.0").unwrap()
     {
         return Err(anyhow!(
             "Web build support requires Ren'Py 8.2.0 or higher."
@@ -206,7 +216,7 @@ async fn build(
         .builds
         .get(&BuildOption::Known(KnownBuildOption::AndroidAab))
         .unwrap_or(&false)
-        && config.renutil.version < Version::from_str("7.5.0").unwrap()
+        && version < Version::from_str("7.5.0").unwrap()
     {
         return Err(anyhow!(
             "Android App Bundle build support requires Ren'Py 7.5.0 or higher."
@@ -249,12 +259,12 @@ async fn build(
         get_registry(config.renutil.registry)
     };
 
-    if !config.renutil.version.is_installed(&registry) {
-        println!("Installing Ren'Py {}", config.renutil.version);
+    if !version.is_installed(&registry) {
+        println!("Installing Ren'Py {}", version);
 
         install(
             &registry,
-            &config.renutil.version,
+            &version,
             false,
             false,
             config.renutil.update_pickle,
@@ -403,11 +413,8 @@ async fn build(
                 let instance_init = instance.get_attr("__init__", vm).unwrap();
                 let input_dir_py = PyStr::from(input_dir.to_string_lossy()).to_pyobject(vm);
                 let output_dir_py = PyStr::from(output_dir.to_string_lossy()).to_pyobject(vm);
-                let renpy_path_py = PyStr::from(
-                    registry
-                        .join(config.renutil.version.to_string())
-                        .to_string_lossy(),
-                );
+                let renpy_path_py =
+                    PyStr::from(registry.join(version.to_string()).to_string_lossy());
                 let registry_py = PyStr::from(registry.to_string_lossy()).to_pyobject(vm);
                 if let Err(e) = instance_init.call(
                     (
@@ -505,10 +512,10 @@ async fn build(
                         TaskOptions::ConvertImages(opts) => {
                             println!("[Pre] Running task: {}", task.name);
                             let ctx = TaskContext {
-                                version: config.renutil.version.clone(),
+                                version: version.clone(),
                                 input_dir: input_dir.to_path_buf(),
                                 output_dir: output_dir.clone(),
-                                renpy_path: registry.join(config.renutil.version.to_string()),
+                                renpy_path: registry.join(version.to_string()),
                                 registry,
                                 on_builds,
                             };
@@ -562,10 +569,10 @@ async fn build(
                         TaskOptions::Lint(opts) => {
                             println!("[Pre] Running task: {}", task.name);
                             let ctx = TaskContext {
-                                version: config.renutil.version.clone(),
+                                version: version.clone(),
                                 input_dir: input_dir.to_path_buf(),
                                 output_dir: output_dir.clone(),
-                                renpy_path: registry.join(config.renutil.version.to_string()),
+                                renpy_path: registry.join(version.to_string()),
                                 registry,
                                 on_builds,
                             };
@@ -574,10 +581,10 @@ async fn build(
                         TaskOptions::Keystore(opts) => {
                             println!("[Pre] Running task: {}", task.name);
                             let ctx = TaskContext {
-                                version: config.renutil.version.clone(),
+                                version: version.clone(),
                                 input_dir: input_dir.to_path_buf(),
                                 output_dir: output_dir.clone(),
-                                renpy_path: registry.join(config.renutil.version.to_string()),
+                                renpy_path: registry.join(version.to_string()),
                                 registry,
                                 on_builds,
                             };
@@ -586,10 +593,10 @@ async fn build(
                         TaskOptions::ConvertImages(opts) => {
                             println!("[Pre] Running task: {}", task.name);
                             let ctx = TaskContext {
-                                version: config.renutil.version.clone(),
+                                version: version.clone(),
                                 input_dir: input_dir.to_path_buf(),
                                 output_dir: output_dir.clone(),
-                                renpy_path: registry.join(config.renutil.version.to_string()),
+                                renpy_path: registry.join(version.to_string()),
                                 registry,
                                 on_builds,
                             };
@@ -633,7 +640,7 @@ async fn build(
     {
         println!("Building Android APK package.");
         active_builds.remove("android_apk");
-        if config.renutil.version >= Version::from_str("7.5.0").unwrap() {
+        if version >= Version::from_str("7.5.0").unwrap() {
             let args = vec![
                 "android_build".into(),
                 input_dir.to_string_lossy().to_string(),
@@ -641,16 +648,7 @@ async fn build(
                 output_dir.to_string_lossy().to_string(),
             ];
 
-            launch(
-                &registry,
-                Some(&config.renutil.version),
-                false,
-                false,
-                &args,
-                true,
-                false,
-            )
-            .await?;
+            launch(&registry, Some(&version), false, false, &args, true, false).await?;
         } else {
             let args = vec![
                 "android_build".into(),
@@ -660,16 +658,7 @@ async fn build(
                 output_dir.to_string_lossy().to_string(),
             ];
 
-            launch(
-                &registry,
-                Some(&config.renutil.version),
-                false,
-                false,
-                &args,
-                true,
-                false,
-            )
-            .await?;
+            launch(&registry, Some(&version), false, false, &args, true, false).await?;
         }
     }
 
@@ -680,7 +669,7 @@ async fn build(
     {
         println!("Building Android App Bundle package.");
         active_builds.remove("android_aab");
-        if config.renutil.version >= Version::from_str("7.5.0").unwrap() {
+        if version >= Version::from_str("7.5.0").unwrap() {
             let args = vec![
                 "android_build".into(),
                 input_dir.to_string_lossy().to_string(),
@@ -689,16 +678,7 @@ async fn build(
                 output_dir.to_string_lossy().to_string(),
             ];
 
-            launch(
-                &registry,
-                Some(&config.renutil.version),
-                false,
-                false,
-                &args,
-                true,
-                false,
-            )
-            .await?;
+            launch(&registry, Some(&version), false, false, &args, true, false).await?;
         }
     }
 
@@ -722,16 +702,7 @@ async fn build(
             web_dir.to_string_lossy().to_string(),
         ];
 
-        launch(
-            &registry,
-            Some(&config.renutil.version),
-            false,
-            false,
-            &args,
-            true,
-            false,
-        )
-        .await?;
+        launch(&registry, Some(&version), false, false, &args, true, false).await?;
 
         fs::remove_dir_all(web_dir)?;
     }
@@ -786,16 +757,7 @@ async fn build(
             }
         }
 
-        launch(
-            &registry,
-            Some(&config.renutil.version),
-            false,
-            false,
-            &args,
-            true,
-            false,
-        )
-        .await?;
+        launch(&registry, Some(&version), false, false, &args, true, false).await?;
     }
 
     let grouped_post_build_tasks = active_tasks
@@ -839,10 +801,10 @@ async fn build(
                         TaskOptions::Notarize(opts) => {
                             println!("[Post] Running task: {}", task.name);
                             let ctx = TaskContext {
-                                version: config.renutil.version.clone(),
+                                version: version.clone(),
                                 input_dir: input_dir.to_path_buf(),
                                 output_dir: output_dir.clone(),
-                                renpy_path: registry.join(config.renutil.version.to_string()),
+                                renpy_path: registry.join(version.to_string()),
                                 registry,
                                 on_builds,
                             };
@@ -896,10 +858,10 @@ async fn build(
                         TaskOptions::Keystore(opts) => {
                             println!("[Post] Running task: {}", task.name);
                             let ctx = TaskContext {
-                                version: config.renutil.version.clone(),
+                                version: version.clone(),
                                 input_dir: input_dir.to_path_buf(),
                                 output_dir: output_dir.clone(),
-                                renpy_path: registry.join(config.renutil.version.to_string()),
+                                renpy_path: registry.join(version.to_string()),
                                 registry,
                                 on_builds,
                             };
@@ -908,10 +870,10 @@ async fn build(
                         TaskOptions::Notarize(opts) => {
                             println!("[Post] Running task: {}", task.name);
                             let ctx = TaskContext {
-                                version: config.renutil.version.clone(),
+                                version: version.clone(),
                                 input_dir: input_dir.to_path_buf(),
                                 output_dir: output_dir.clone(),
-                                renpy_path: registry.join(config.renutil.version.to_string()),
+                                renpy_path: registry.join(version.to_string()),
                                 registry,
                                 on_builds,
                             };

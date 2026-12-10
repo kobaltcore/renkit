@@ -1,7 +1,7 @@
 use crate::renutil::{Instance, Local, Remote};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use reqwest::Url;
-use std::{path::Path, str::FromStr};
+use std::{fs, io::ErrorKind, path::Path, str::FromStr};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
@@ -43,6 +43,23 @@ impl FromStr for Version {
     }
 }
 impl Version {
+    pub fn from_project(project_dir: &Path) -> Result<Option<Self>> {
+        let path = project_dir.join(".renpy-version");
+        let contents = match fs::read_to_string(&path) {
+            Ok(contents) => contents,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => {
+                return Err(error).with_context(|| format!("Could not read {}", path.display()));
+            }
+        };
+
+        contents
+            .trim()
+            .parse()
+            .map(Some)
+            .with_context(|| format!("Invalid Ren'Py version in {}", path.display()))
+    }
+
     #[must_use]
     pub fn is_installed(&self, registry: &Path) -> bool {
         registry.join(self.to_string()).exists()

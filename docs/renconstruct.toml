@@ -78,6 +78,6 @@ task_dir = "tasks"       # optional path to a directory containing custom tasks
 clear_output_dir = false # whether to clear the output directory on startup
 
 [renutil]
-version = "8.3.2"    # the Ren'Py version to use (required)
+version = "8.3.2"    # optional override for the input project's .renpy-version
 registry = "cache"   # the directory to store installation files in
 update_pickle = true # causes renutil to update the Pickle version from 2 to 5 for speed improvements at the cost of incompatiblity with Ren'Py 7.x files

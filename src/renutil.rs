@@ -9,7 +9,7 @@ use std::{
     env, fs,
     io::{BufRead, BufReader},
     marker::PhantomData,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, ExitStatus, Stdio},
     str::FromStr,
     sync::{Arc, Mutex},
@@ -326,24 +326,10 @@ pub async fn launch(
 
     let version = match version {
         Some(version) => Some(version.clone()),
-        None => {
-            if args.is_empty() {
-                None
-            } else {
-                let path = PathBuf::from(&args[0]);
-                if path.exists() {
-                    let renpy_version_path = path.join(".renpy-version");
-                    if renpy_version_path.exists() {
-                        let file_content = fs::read_to_string(renpy_version_path)?;
-                        Some(Version::from_str(file_content.trim())?)
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            }
-        }
+        None => match args.first() {
+            Some(project_dir) => Version::from_project(Path::new(project_dir))?,
+            None => None,
+        },
     };
 
     let Some(version) = version else {

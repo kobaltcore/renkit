@@ -8,13 +8,13 @@ use std::{
     str::FromStr,
 };
 
-fn deserialize_version<'de, D>(deserializer: D) -> Result<Version, D::Error>
+fn deserialize_version<'de, D>(deserializer: D) -> Result<Option<Version>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let buf = String::deserialize(deserializer)?;
     match Version::from_str(&buf) {
-        Ok(version) => Ok(version),
+        Ok(version) => Ok(Some(version)),
         Err(e) => Err(serde::de::Error::custom(format!(
             "Invalid version: {buf} - {e}"
         ))),
@@ -195,6 +195,7 @@ pub struct Config {
     pub builds: HashMap<BuildOption, bool>,
     #[serde(default)]
     pub options: RenconstructOptions,
+    #[serde(default)]
     pub renutil: RenutilOptions,
     pub tasks: HashMap<String, GeneralTaskOptions>,
 }
@@ -206,10 +207,10 @@ pub struct RenconstructOptions {
     pub clear_output_dir: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Default)]
 pub struct RenutilOptions {
-    #[serde(deserialize_with = "deserialize_version")]
-    pub version: Version,
+    #[serde(default, deserialize_with = "deserialize_version")]
+    pub version: Option<Version>,
     pub registry: Option<PathBuf>,
     #[serde(default)]
     pub update_pickle: bool,
