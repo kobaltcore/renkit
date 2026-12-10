@@ -1,6 +1,6 @@
 [package]
 name = "renkit"
-version = "6.1.0"
+version = "6.2.0"
 edition = "2024"
 repository = "https://github.com/kobaltcore/renkit"
 description = "A collection of tools to help you organise and use Ren'Py instances from the command line."
@@ -51,7 +51,10 @@ imgref = "1.12.3"
 ravif = { version = "0.13.0", features = [
     "threading",
 ], default-features = false }
-webpx = { version = "0.4.0", default-features = false, features = ["encode", "std"] }
+webpx = { version = "0.4.0", default-features = false, features = [
+    "encode",
+    "std",
+] }
 # Enable SIMD in the native encoder used by webpx.
 libwebp-sys = { version = "0.14.4", features = ["avx2", "sse41"] }
 # jpegxl-rs = { version = "0.8.3", features = ["vendored"] }
